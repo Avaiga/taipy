@@ -114,3 +114,38 @@ class TestOrchestrator:
         with pytest.raises(ConfigurationUpdateBlocked):
             Config.configure_data_node(id="i1")
         orchestrator.stop()
+def test_wait_until_job_finished_fractional_timeout():
+    import time
+
+    from taipy.core._orchestrator._orchestrator import _Orchestrator
+
+    class NeverFinishes:
+        def _is_finished(self):
+            return False
+
+    start = time.monotonic()
+    _Orchestrator._wait_until_job_finished(NeverFinishes(), timeout=0.5)
+    elapsed = time.monotonic() - start
+    # With timedelta.total_seconds(), 0.5s finishes around 0.5s instead of rounding up to 1.0s
+    assert elapsed < 0.9
+
+
+def test_wait_until_job_finished_no_busy_loop_on_exception():
+    import time
+
+    from taipy.core._orchestrator._orchestrator import _Orchestrator
+
+    calls = 0
+
+    class Raises:
+        def _is_finished(self):
+            nonlocal calls
+            calls += 1
+            raise RuntimeError("boom")
+
+    start = time.monotonic()
+    _Orchestrator._wait_until_job_finished(Raises(), timeout=1.0)
+    elapsed = time.monotonic() - start
+    # With sleep(0.5) in the except block, it polls only a few times instead of spinning
+    assert elapsed >= 0.9
+    assert calls < 10
