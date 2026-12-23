@@ -208,7 +208,7 @@ class _Orchestrator(_AbstractOrchestrator):
         def __check_if_timeout(st, to):
             if to is None:
                 return True
-            return (datetime.now() - st).seconds < to
+            return (datetime.now() - st).total_seconds() < to
 
         start = datetime.now()
         jobs = list(jobs) if isinstance(jobs, Iterable) else [jobs]
@@ -220,7 +220,7 @@ class _Orchestrator(_AbstractOrchestrator):
                 else:
                     sleep(0.5)  # Limit CPU usage
             except Exception:
-                pass
+                sleep(0.5)  # Limit CPU usage
 
     @classmethod
     def _is_blocked(cls, obj: Union[Task, Job]) -> bool:
